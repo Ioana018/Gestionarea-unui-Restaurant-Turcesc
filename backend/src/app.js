@@ -1,32 +1,31 @@
 import express from "express";
 import cors from "cors";
 import comenziRouter from "./routes/comenzi.js";
+import categoriiRouter from "./routes/categorii.js";
 
 const app = express();
 
-// CORS: browserul blochează cererile de pe :5173 către :3001
-// dacă serverul nu spune explicit că le permite
-app.use(cors({ origin: process.env.CORS_ORIGIN || "http://localhost:5173" }));
-
-// Transformă corpul JSON al cererii în req.body
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
+  })
+);
 app.use(express.json());
 
-app.get("/health", (req, res) => {
+app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
 app.use("/comenzi", comenziRouter);
+app.use("/categorii", categoriiRouter);
 
-// Rută necunoscută
-app.use((req, res) => {
+app.use((_req, res) => {
   res.status(404).json({ error: "Ruta nu există" });
 });
 
-// Tratare centralizată a erorilor (Express 5 trimite aici și erorile async)
-app.use((err, req, res, next) => {
+app.use((err, _req, res, _next) => {
   console.error(err);
-  const status = err.status || 500;
-  res.status(status).json({ error: status === 500 ? "Eroare internă" : err.message });
+  res.status(500).json({ error: "Eroare internă de server" });
 });
 
 export default app;

@@ -43,3 +43,59 @@
   text-decoration: line-through;
   color: var(--muted);
 }
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.grill {
+  background: #c2410c;
+  color: #fff;
+}
+
+.cuptor {
+  background: #b45309;
+  color: #fff;
+}
+
+.desert {
+  background: #0f766e;
+  color: #fff;
+}
+
+.categoryBadge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  background: transparent;
+}
+
+.deleteBtn {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.deleteBtn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}

@@ -1,73 +1,153 @@
 import { Router } from "express";
-import { parseId, valideazaComanda } from "../validation.js";
+import pool from "../db.js";
+import {
+  valideazaId,
+  valideazaComandaNoua,
+  valideazaComandaPartial,
+} from "../validation.js";
 
 const router = Router();
 
-// Etapa 9: datele stau în memorie și se pierd la repornire (Etapa 10 le mută în MariaDB)
-let comenzi = [
-  { id: 1, titlu: "Adana Kebab cu ardei copt", gata: false, zona: "grill" },
-  { id: 2, titlu: "Pide cu vită și cașcaval (Kashar)", gata: true, zona: "cuptor" },
-  { id: 3, titlu: "Künefe cu fistic de Antep", gata: false, zona: "desert" },
-  { id: 4, titlu: "Tavuk Şiş (Frigărui de pui la grill)", gata: false, zona: "grill" },
-  { id: 5, titlu: "Lahmacun cu verdețuri și lămâie", gata: true, zona: "cuptor" },
-];
-let nextId = 6;
+const SELECT_COMANDA = `
+  SELECT
+    c.id,
+    c.user_id,
+    c.categorie_id,
+    cat.nume AS categorie_nume,
+    c.titlu,
+    c.gata,
+    c.zona,
+    c.created_at
+  FROM comenzi c
+  LEFT JOIN categorii cat ON cat.id = c.categorie_id
+`;
 
-// Validează :id și găsește elementul, sau răspunde cu 400 / 404
-function gasesteIndex(req, res) {
-  const id = parseId(req.params.id);
-  if (!id) {
-    res.status(400).json({ error: "Id invalid" });
-    return -1;
-  }
-  const index = comenzi.findIndex((c) => c.id === id);
-  if (index === -1) {
-    res.status(404).json({ error: "Comanda nu există" });
-  }
-  return index;
+function formateazaRand(row) {
+  return {
+    ...row,
+    gata: Boolean(row.gata),
+  };
 }
 
 // GET /comenzi
-router.get("/", (req, res) => {
-  res.json(comenzi);
+router.get("/", async (_req, res, next) => {
+  try {
+    const [rows] = await pool.query(`${SELECT_COMANDA} ORDER BY c.id DESC`);
+    res.json(rows.map(formateazaRand));
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /comenzi/:id
-router.get("/:id", (req, res) => {
-  const index = gasesteIndex(req, res);
-  if (index === -1) return;
-  res.json(comenzi[index]);
+router.get("/:id", async (req, res, next) => {
+  try {
+    const id = valideazaId(req.params.id);
+    if (!id) {
+      return res.status(400).json({ error: "ID invalid" });
+    }
+
+    const [rows] = await pool.query(`${SELECT_COMANDA} WHERE c.id = ?`, [id]);
+    if (rows.length === 0) {
+      return res.status(404).json({ error: "Comanda nu a fost găsită" });
+    }
+
+    res.json(formateazaRand(rows[0]));
+  } catch (err) {
+    next(err);
+  }
 });
 
 // POST /comenzi
-router.post("/", (req, res) => {
-  const { erori, date } = valideazaComanda(req.body ?? {});
-  if (erori.length > 0) {
-    return res.status(400).json({ error: erori.join("; ") });
+router.post("/", async (req, res, next) => {
+  try {
+    const { error, value } = valideazaComandaNoua(req.body);
+    if (error) {
+      return res.status(400).json({ error });
+    }
+
+    if (value.categorie_id !== null) {
+      const [cats] = await pool.query("SELECT id FROM categorii WHERE id = ?", [
+        value.categorie_id,
+      ]);
+      if (cats.length === 0) {
+        return res.status(400).json({ error: "Categoria selectată nu există" });
+      }
+    }
+
+    const [result] = await pool.query(
+      "INSERT INTO comenzi (user_id, categorie_id, titlu, gata, zona) VALUES (?, ?, ?, ?, ?)",
+      [1, value.categorie_id, value.titlu, value.gata, value.zona]
+    );
+
+    const [rows] = await pool.query(`${SELECT_COMANDA} WHERE c.id = ?`, [
+      result.insertId,
+    ]);
+    res.status(201).json(formateazaRand(rows[0]));
+  } catch (err) {
+    next(err);
   }
-  const comanda = { id: nextId++, ...date };
-  comenzi.push(comanda);
-  res.status(201).json(comanda);
 });
 
-// PATCH /comenzi/:id (modificare parțială)
-router.patch("/:id", (req, res) => {
-  const index = gasesteIndex(req, res);
-  if (index === -1) return;
-  const { erori, date } = valideazaComanda(req.body ?? {}, { partial: true });
-  if (erori.length > 0) {
-    return res.status(400).json({ error: erori.join("; ") });
+// PATCH /comenzi/:id
+router.patch("/:id", async (req, res, next) => {
+  try {
+    const id = valideazaId(req.params.id);
+    if (!id) {
+      return res.status(400).json({ error: "ID invalid" });
+    }
+
+    const { error, value } = valideazaComandaPartial(req.body);
+    if (error) {
+      return res.status(400).json({ error });
+    }
+
+    if (value.categorie_id !== undefined && value.categorie_id !== null) {
+      const [cats] = await pool.query("SELECT id FROM categorii WHERE id = ?", [
+        value.categorie_id,
+      ]);
+      if (cats.length === 0) {
+        return res.status(400).json({ error: "Categoria selectată nu există" });
+      }
+    }
+
+    const fields = Object.keys(value);
+    const setClause = fields.map((f) => `${f} = ?`).join(", ");
+    const values = [...fields.map((f) => value[f]), id];
+
+    const [result] = await pool.query(
+      `UPDATE comenzi SET ${setClause} WHERE id = ?`,
+      values
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: "Comanda nu a fost găsită" });
+    }
+
+    const [rows] = await pool.query(`${SELECT_COMANDA} WHERE c.id = ?`, [id]);
+    res.json(formateazaRand(rows[0]));
+  } catch (err) {
+    next(err);
   }
-  comenzi[index] = { ...comenzi[index], ...date };
-  res.json(comenzi[index]);
 });
 
 // DELETE /comenzi/:id
-router.delete("/:id", (req, res) => {
-  const index = gasesteIndex(req, res);
-  if (index === -1) return;
-  comenzi.splice(index, 1);
-  res.status(204).end();
+router.delete("/:id", async (req, res, next) => {
+  try {
+    const id = valideazaId(req.params.id);
+    if (!id) {
+      return res.status(400).json({ error: "ID invalid" });
+    }
+
+    const [result] = await pool.query("DELETE FROM comenzi WHERE id = ?", [id]);
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: "Comanda nu a fost găsită" });
+    }
+
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

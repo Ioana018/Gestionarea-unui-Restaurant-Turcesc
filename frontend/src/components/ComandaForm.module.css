@@ -1,28 +1,63 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
-.form label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-weight: 600;
+.heading {
+  margin: 0 0 14px;
+  font-size: 1.25rem;
+}
+
+.label {
+  display: block;
+  margin-bottom: 6px;
   font-size: 0.9rem;
+  font-weight: 600;
 }
 
-.form input,
-.form select {
-  padding: 10px;
+.input,
+.select {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 14px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font: inherit;
-  font-weight: 400;
-  background: var(--card);
+  background: var(--bg);
   color: var(--text);
+  font: inherit;
 }
 
-.form input[aria-invalid="true"] {
-  border-color: var(--mare);
+.input:focus,
+.select:focus {
+  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+}
+
+.error {
+  margin: 0 0 12px;
+  color: var(--accent);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.button {
+  width: 100%;
+  padding: 11px 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }

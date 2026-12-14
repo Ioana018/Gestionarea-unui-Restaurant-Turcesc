@@ -1,6 +1,10 @@
 {
   "resource": "comenzi",
+  "secondary": "categorii",
   "title": "titlu",
   "done": "gata",
-  "sample": { "zona": "grill" }
+  "sample": {
+    "zona": "grill",
+    "categorie_id": 1
+  }
 }

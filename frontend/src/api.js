@@ -1,37 +1,57 @@
-export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
-// Funcție comună: trimite JSON și aruncă eroare dacă răspunsul nu este 2xx
 async function request(path, options = {}) {
-  const res = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
     ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
   });
-  if (!res.ok) {
-    throw new Error(`Eroare server: ${res.status}`);
+
+  if (!response.ok) {
+    let message = `Eroare server (${response.status})`;
+    try {
+      const data = await response.json();
+      if (data?.error) message = data.error;
+    } catch {
+      // răspuns fără corp JSON
+    }
+    throw new Error(message);
   }
-  // 204 No Content nu are corp
-  return res.status === 204 ? null : res.json();
+
+  if (response.status === 204) return null;
+  return response.json();
 }
 
-export function fetchComenzi() {
+export function getComenzi() {
   return request("/comenzi");
 }
 
-export function createComanda(comanda) {
-  return request("/comenzi", { method: "POST", body: JSON.stringify(comanda) });
+export function getComanda(id) {
+  return request(`/comenzi/${id}`);
 }
 
-export function updateComanda(id, changes) {
+export function getCategorii() {
+  return request("/categorii");
+}
+
+export function createComanda(payload) {
+  return request("/comenzi", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateComanda(id, payload) {
   return request(`/comenzi/${id}`, {
     method: "PATCH",
-    body: JSON.stringify(changes),
+    body: JSON.stringify(payload),
   });
 }
 
 export function deleteComanda(id) {
-  return request(`/comenzi/${id}`, { method: "DELETE" });
-}
-
-export function fetchComanda(id) {
-  return request(`/comenzi/${id}`);
+  return request(`/comenzi/${id}`, {
+    method: "DELETE",
+  });
 }

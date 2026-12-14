@@ -1,99 +1,101 @@
 import { useEffect, useState } from "react";
-import ComandaList from "../components/ComandaList.jsx";
-import ComandaForm from "../components/ComandaForm.jsx";
 import {
+  getComenzi,
+  getCategorii,
   createComanda,
-  deleteComanda,
-  fetchComenzi,
   updateComanda,
-} from "../api.js";
+  deleteComanda,
+} from "../api";
+import ComandaForm from "../components/ComandaForm";
+import ComandaCard from "../components/ComandaCard";
 import styles from "./ComenziPage.module.css";
 
 export default function ComenziPage() {
   const [comenzi, setComenzi] = useState([]);
+  const [categorii, setCategorii] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [eroare, setEroare] = useState("");
 
   useEffect(() => {
-    let ignore = false;
-
-    async function load() {
+    let activ = true;
+    async function incarca() {
+      setLoading(true);
+      setEroare("");
       try {
-        const data = await fetchComenzi();
-        if (!ignore) setComenzi(data);
+        const [listaComenzi, listaCategorii] = await Promise.all([
+          getComenzi(),
+          getCategorii(),
+        ]);
+        if (activ) {
+          setComenzi(listaComenzi);
+          setCategorii(listaCategorii);
+        }
       } catch (err) {
-        if (!ignore) setError(err.message);
+        if (activ) setEroare(err.message || "Nu am putut încărca datele.");
       } finally {
-        if (!ignore) setLoading(false);
+        if (activ) setLoading(false);
       }
     }
-
-    load();
+    incarca();
     return () => {
-      ignore = true;
+      activ = false;
     };
   }, []);
 
-  async function handleAdd(comanda) {
-    const creata = await createComanda(comanda);
-    setComenzi((prev) => [...prev, creata]);
+  async function handleAdd(payload) {
+    const creata = await createComanda(payload);
+    setComenzi((prev) => [creata, ...prev]);
   }
 
-  async function handleToggle(id) {
-    const comanda = comenzi.find((c) => c.id === id);
-    try {
-      const actualizata = await updateComanda(id, { gata: !comanda.gata });
-      setComenzi((prev) =>
-        prev.map((c) => (c.id === id ? actualizata : c))
-      );
-    } catch (err) {
-      setError(err.message);
-    }
+  async function handleToggle(comanda) {
+    const actualizata = await updateComanda(comanda.id, {
+      gata: !comanda.gata,
+    });
+    setComenzi((prev) =>
+      prev.map((c) => (c.id === comanda.id ? actualizata : c))
+    );
   }
 
   async function handleDelete(id) {
-    try {
-      await deleteComanda(id);
-      setComenzi((prev) => prev.filter((c) => c.id !== id));
-    } catch (err) {
-      setError(err.message);
-    }
+    await deleteComanda(id);
+    setComenzi((prev) => prev.filter((c) => c.id !== id));
   }
 
-  const activeCount = comenzi.filter((c) => !c.gata).length;
+  const active = comenzi.filter((c) => !c.gata).length;
 
   return (
-    <div className={styles.grid}>
-      <section className="panel">
-        <h2>Adaugă comandă</h2>
-        <ComandaForm onAdd={handleAdd} />
-      </section>
+    <div className={styles.layout}>
+      <aside className={styles.sidebar}>
+        <ComandaForm categorii={categorii} onAdd={handleAdd} />
+      </aside>
 
-      <section className="panel">
-        <h2>Comenzile mele</h2>
-        <p className={styles.summary}>
-          {comenzi.length} comenzi, dintre care {activeCount} active
-        </p>
+      <section className={styles.listSection}>
+        <header className={styles.header}>
+          <h1 className={styles.title}>Comenzile mele</h1>
+          {!loading && !eroare && (
+            <p className={styles.subtitle}>
+              {comenzi.length} comenzi, dintre care {active} active
+            </p>
+          )}
+        </header>
 
-        {loading && (
-          <p className="info" data-testid="loading">
-            Se încarcă...
-          </p>
+        {loading && <p className={styles.status}>Se încarcă comenzile...</p>}
+        {eroare && <p className={styles.error}>{eroare}</p>}
+
+        {!loading && !eroare && comenzi.length === 0 && (
+          <p className={styles.status}>Nu există comenzi înregistrate.</p>
         )}
 
-        {error && (
-          <p className="error" data-testid="error">
-            {error}
-          </p>
-        )}
-
-        {!loading && (
-          <ComandaList
-            comenzi={comenzi}
-            onToggle={handleToggle}
-            onDelete={handleDelete}
-          />
-        )}
+        <div className={styles.grid}>
+          {comenzi.map((comanda) => (
+            <ComandaCard
+              key={comanda.id}
+              comanda={comanda}
+              onToggle={handleToggle}
+              onDelete={handleDelete}
+            />
+          ))}
+        </div>
       </section>
     </div>
   );
