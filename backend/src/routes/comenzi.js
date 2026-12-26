@@ -8,6 +8,8 @@ import {
 
 const router = Router();
 
+// Regula de proprietate: fiecare interogare filtrează după req.user.id,
+// adică după id-ul din token, niciodată după un user_id trimis de client.
 const SELECT_COMANDA = `
   SELECT
     c.id,
@@ -30,9 +32,12 @@ function formateazaRand(row) {
 }
 
 // GET /comenzi
-router.get("/", async (_req, res, next) => {
+router.get("/", async (req, res, next) => {
   try {
-    const [rows] = await pool.query(`${SELECT_COMANDA} ORDER BY c.id DESC`);
+    const [rows] = await pool.query(
+      `${SELECT_COMANDA} WHERE c.user_id = ? ORDER BY c.gata ASC, c.created_at DESC, c.id DESC`,
+      [req.user.id]
+    );
     res.json(rows.map(formateazaRand));
   } catch (err) {
     next(err);
@@ -47,7 +52,10 @@ router.get("/:id", async (req, res, next) => {
       return res.status(400).json({ error: "ID invalid" });
     }
 
-    const [rows] = await pool.query(`${SELECT_COMANDA} WHERE c.id = ?`, [id]);
+    const [rows] = await pool.query(
+      `${SELECT_COMANDA} WHERE c.id = ? AND c.user_id = ?`,
+      [id, req.user.id]
+    );
     if (rows.length === 0) {
       return res.status(404).json({ error: "Comanda nu a fost găsită" });
     }
@@ -77,12 +85,13 @@ router.post("/", async (req, res, next) => {
 
     const [result] = await pool.query(
       "INSERT INTO comenzi (user_id, categorie_id, titlu, gata, zona) VALUES (?, ?, ?, ?, ?)",
-      [1, value.categorie_id, value.titlu, value.gata, value.zona]
+      [req.user.id, value.categorie_id, value.titlu, value.gata, value.zona]
     );
 
-    const [rows] = await pool.query(`${SELECT_COMANDA} WHERE c.id = ?`, [
-      result.insertId,
-    ]);
+    const [rows] = await pool.query(
+      `${SELECT_COMANDA} WHERE c.id = ? AND c.user_id = ?`,
+      [result.insertId, req.user.id]
+    );
     res.status(201).json(formateazaRand(rows[0]));
   } catch (err) {
     next(err);
@@ -112,11 +121,15 @@ router.patch("/:id", async (req, res, next) => {
     }
 
     const fields = Object.keys(value);
+    if (fields.length === 0) {
+      return res.status(400).json({ error: "Nimic de actualizat" });
+    }
+
     const setClause = fields.map((f) => `${f} = ?`).join(", ");
-    const values = [...fields.map((f) => value[f]), id];
+    const values = [...fields.map((f) => value[f]), id, req.user.id];
 
     const [result] = await pool.query(
-      `UPDATE comenzi SET ${setClause} WHERE id = ?`,
+      `UPDATE comenzi SET ${setClause} WHERE id = ? AND user_id = ?`,
       values
     );
 
@@ -124,7 +137,10 @@ router.patch("/:id", async (req, res, next) => {
       return res.status(404).json({ error: "Comanda nu a fost găsită" });
     }
 
-    const [rows] = await pool.query(`${SELECT_COMANDA} WHERE c.id = ?`, [id]);
+    const [rows] = await pool.query(
+      `${SELECT_COMANDA} WHERE c.id = ? AND c.user_id = ?`,
+      [id, req.user.id]
+    );
     res.json(formateazaRand(rows[0]));
   } catch (err) {
     next(err);
@@ -139,7 +155,10 @@ router.delete("/:id", async (req, res, next) => {
       return res.status(400).json({ error: "ID invalid" });
     }
 
-    const [result] = await pool.query("DELETE FROM comenzi WHERE id = ?", [id]);
+    const [result] = await pool.query(
+      "DELETE FROM comenzi WHERE id = ? AND user_id = ?",
+      [id, req.user.id]
+    );
     if (result.affectedRows === 0) {
       return res.status(404).json({ error: "Comanda nu a fost găsită" });
     }
